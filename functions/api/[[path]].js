@@ -46,14 +46,20 @@ async function handleLogin(request, env) {
 async function handleProxy(request, env) {
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return new Response('Missing authorization header', { status: 401 });
+    return new Response(JSON.stringify({ message: 'Missing authorization header' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   const token = authHeader.substring(7);
   const isValid = await verifyJwt(token, env.JWT_SECRET);
 
   if (!isValid) {
-    return new Response('Invalid token', { status: 401 });
+    return new Response(JSON.stringify({ message: 'Invalid token' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   // 使用 GITHUB_PAT 代理请求
