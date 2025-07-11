@@ -131,6 +131,15 @@ ipcMain.handle('start-preview', async () => {
         return { success: false, message: '预览服务器已在运行中' };
     }
     
+    try {
+        // 关键修复：在启动服务器前，先清理并重新生成静态文件
+        await runCommand('npx hexo clean', blogPath);
+        await runCommand('npx hexo generate', blogPath);
+    } catch (e) {
+        console.error(e);
+        return { success: false, message: `生成预览文件失败: ${e.stderr || e.error || e.message}` };
+    }
+
     return new Promise((resolve) => {
         try {
             // 使用 spawn 以便我们可以控制子进程
