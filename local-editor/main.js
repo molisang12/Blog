@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, clipboard } = require('electron'); // 新增 dialog, clipboard
 const path = require('path');
 const fs = require('fs');
 const { exec, spawn } = require('child_process');
+const treeKill = require('tree-kill'); // 新增
 const matter = require('gray-matter');
 const yaml = require('js-yaml');
 const portfinder = require('portfinder');
@@ -56,7 +57,7 @@ ipcMain.handle('get-post-content', async (event, fileName) => {
 
 // 仅在本地保存（创建或更新）文章
 ipcMain.handle('save-post-local', async (event, post) => {
-    const { fileName: originalFileName, title, tags, cover, description, sticky, content, date, location, toc, copyright, reward } = post;
+    const { fileName: originalFileName, title, tags, cover, top_img, description, sticky, content, date, location, toc, copyright, reward } = post; // 新增 top_img
     
     const fileName = originalFileName || `${new Date().toISOString().slice(0, 10)}-${title.toLowerCase().replace(/\s+/g, '-')}.md`;
     const filePath = path.join(postsPath, fileName);
@@ -68,9 +69,42 @@ ipcMain.handle('save-post-local', async (event, post) => {
     };
     
     // 添加可选字段
-    if (cover) {
+    // 获取默认本地图片列表 (在主进程中直接读取)
+    let defaultLocalImages = [];
+    try {
+        const themeConfigPath = path.join(blogPath, 'themes', 'anzhiyu', '_config.yml');
+        const fileContents = fs.readFileSync(themeConfigPath, 'utf8');
+        const config = yaml.load(fileContents);
+        defaultLocalImages = config.default_local_images || [];
+    } catch (e) {
+        console.error(`获取默认本地图片失败 (save-post-local): ${e.message}`);
+    }
+
+    // 处理 cover
+    if (cover !== undefined && cover !== null && cover !== '') {
         frontMatter.cover = cover;
-        frontMatter.top_img = cover;
+    } else {
+        // 如果 cover 为空，尝试使用随机本地图片
+        if (defaultLocalImages.length > 0) {
+            const randomIndex = Math.floor(Math.random() * defaultLocalImages.length);
+            frontMatter.cover = defaultLocalImages[randomIndex];
+        } else {
+            delete frontMatter.cover; // 如果没有默认图片，则删除 front-matter 中的 cover 字段
+        }
+    }
+
+    // 处理 top_img
+    // 假设 top_img 是从渲染进程传过来的新字段
+    if (top_img !== undefined && top_img !== null && top_img !== '') {
+        frontMatter.top_img = top_img;
+    } else {
+        // 如果 top_img 为空，尝试使用随机本地图片
+        if (defaultLocalImages.length > 0) {
+            const randomIndex = Math.floor(Math.random() * defaultLocalImages.length);
+            frontMatter.top_img = defaultLocalImages[randomIndex];
+        } else {
+            delete frontMatter.top_img; // 如果没有默认图片，则删除 front-matter 中的 top_img 字段
+        }
     }
     if (description) frontMatter.description = description;
     if (sticky && !isNaN(parseInt(sticky, 10))) frontMatter.sticky = parseInt(sticky, 10);
@@ -172,16 +206,65 @@ ipcMain.handle('start-preview', async () => {
     });
 });
 
+// 处理图片选择对话框
+ipcMain.handle('select-image', async (event) => {
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'] }]
+    });
+    if (!result.canceled && result.filePaths.length > 0) {
+        // 返回图片的本地路径
+        return result.filePaths[0];
+    }
+    return null;
+});
+
+// 处理本地图片，复制到博客资源目录并返回相对路径
+ipcMain.handle('process-local-image', async (event, { imageAbsolutePath, currentPostFileName }) => {
+    try {
+        const assetName = path.basename(imageAbsolutePath);
+        let destDir, relativePath;
+
+        if (currentPostFileName) {
+            // 文章已存在，使用文章资源文件夹
+            const postNameWithoutExt = currentPostFileName.replace(/\.md$/, '');
+            destDir = path.join(postsPath, postNameWithoutExt);
+            relativePath = assetName; // 在资源文件夹中，直接使用文件名
+        } else {
+            // 新文章，暂时存放在 source/images
+            destDir = path.join(blogPath, 'source', 'images');
+            relativePath = `/images/${assetName}`; // 路径需要是 /images/ 开头
+            event.sender.send('show-status', '提示：新文章保存后，图片将自动关联。', 'info');
+        }
+
+        if (!fs.existsSync(destDir)) {
+            fs.mkdirSync(destDir, { recursive: true });
+        }
+
+        const destPath = path.join(destDir, assetName);
+        fs.copyFileSync(imageAbsolutePath, destPath);
+
+        return { success: true, path: relativePath, isAsset: !!currentPostFileName };
+    } catch (error) {
+        console.error(`处理本地图片失败: ${error.message}`);
+        return { success: false, message: error.message };
+    }
+});
+
 // 停止预览服务器
 ipcMain.handle('stop-preview', async () => {
     if (previewProcess) {
         try {
-            // 在 Windows 上，需要用 taskkill 来终止整个进程树
-            if (process.platform === "win32") {
-                await runCommand(`taskkill /PID ${previewProcess.pid} /T /F`, blogPath);
-            } else {
-                previewProcess.kill();
-            }
+            // 使用 tree-kill 库来确保终止整个进程树
+            await new Promise((resolve, reject) => {
+                treeKill(previewProcess.pid, 'SIGKILL', (err) => {
+                    if (err) {
+                        console.error(`tree-kill error: ${err}`);
+                        return reject(err);
+                    }
+                    resolve();
+                });
+            });
             previewProcess = null;
             return { success: true, message: '预览服务器已停止' };
         } catch (error) {
@@ -193,8 +276,58 @@ ipcMain.handle('stop-preview', async () => {
 });
 
 // 监听打开右键菜单的请求
-ipcMain.on('show-context-menu', (event) => {
+// 复制文本到剪切板
+ipcMain.handle('copy-to-clipboard', async (event, text) => {
+    try {
+        clipboard.writeText(text);
+        return { success: true, message: '已复制到剪切板！' };
+    } catch (error) {
+        console.error(`复制到剪切板失败: ${error.message}`);
+        return { success: false, message: `复制失败: ${error.message}` };
+    }
+});
+
+// 监听打开右键菜单的请求
+ipcMain.on('show-context-menu', (event, isCodeBlockSelected) => { // 接收 isCodeBlockSelected 参数
     const template = [
+        {
+            label: '插入图片',
+            submenu: [
+                {
+                    label: '从本地选择图片',
+                    click: async () => {
+                        const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+                            properties: ['openFile'],
+                            filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'] }]
+                        });
+                        if (!result.canceled && result.filePaths.length > 0) {
+                            const imageAbsolutePath = result.filePaths[0];
+                            try {
+                                const imagesDir = path.join(blogPath, 'source', 'images');
+                                if (!fs.existsSync(imagesDir)) {
+                                    fs.mkdirSync(imagesDir, { recursive: true });
+                                }
+                                const fileName = path.basename(imageAbsolutePath);
+                                const destPath = path.join(imagesDir, fileName);
+                                fs.copyFileSync(imageAbsolutePath, destPath);
+                                const relativePath = `/images/${fileName}`;
+                                event.sender.send('insert-image-link', relativePath);
+                            } catch (error) {
+                                console.error(`处理图片失败: ${error.message}`);
+                                event.sender.send('show-status', `处理图片失败: ${error.message}`, 'error');
+                            }
+                        }
+                    }
+                },
+                {
+                    label: '从 URL 插入图片',
+                    click: () => {
+                        event.sender.send('prompt-for-image-url'); // 发送请求到渲染进程
+                    }
+                }
+            ]
+        },
+        { type: 'separator' }, // 分隔线
         {
             label: '插入代码块',
             submenu: [
@@ -205,6 +338,18 @@ ipcMain.on('show-context-menu', (event) => {
             ]
         }
     ];
+
+    // 如果选中了代码块，添加“复制代码块”选项
+    if (isCodeBlockSelected) {
+        template.push(
+            { type: 'separator' },
+            {
+                label: '复制代码块',
+                click: () => event.sender.send('copy-code-block') // 发送复制请求到渲染进程
+            }
+        );
+    }
+
     const menu = Menu.buildFromTemplate(template);
     menu.popup(BrowserWindow.fromWebContents(event.sender));
 });

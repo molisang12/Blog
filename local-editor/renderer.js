@@ -5,6 +5,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const contentInput = document.getElementById('content');
     const tagsInput = document.getElementById('tags');
     const coverInput = document.getElementById('cover');
+    const topImgInput = document.getElementById('top-img'); // 新增
+    const selectCoverBtn = document.getElementById('select-cover-btn'); // 新增
+    const selectTopImgBtn = document.getElementById('select-top-img-btn'); // 新增
     const descriptionInput = document.getElementById('description');
     const stickyInput = document.getElementById('sticky');
     const dateInput = document.getElementById('date');
@@ -27,6 +30,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const categoryEditorContainer = document.getElementById('category-editor-container');
     const addCategoryRowBtn = document.getElementById('add-category-row-btn');
     const saveHomepageBtn = document.getElementById('save-homepage-btn');
+
+    // Image URL Modal Elements
+    const imageUrlModal = document.getElementById('image-url-modal');
+    const imageUrlInput = document.getElementById('image-url-input');
+    const submitImageUrlBtn = document.getElementById('submit-image-url-btn');
+    const cancelImageUrlBtn = document.getElementById('cancel-image-url-btn');
+
+    // --- Sanity Checks ---
+    if (!imageUrlModal || !imageUrlInput || !submitImageUrlBtn || !cancelImageUrlBtn) {
+        console.error('Modal elements not found!');
+        updateStatus('UI Error: Could not find image URL modal components.', 'error');
+    }
 
 
     // App State
@@ -59,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
         contentInput.value = '';
         tagsInput.value = '';
         coverInput.value = '';
+        topImgInput.value = ''; // 新增
         descriptionInput.value = '';
         stickyInput.value = '';
         dateInput.value = '';
@@ -99,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
             contentInput.value = content || '';
             tagsInput.value = (data.tags || []).join(', ');
             coverInput.value = data.cover || '';
+            topImgInput.value = data.top_img || ''; // 新增
             descriptionInput.value = data.description || '';
             stickyInput.value = data.sticky || '';
             dateInput.value = data.date ? new Date(data.date).toISOString().slice(0, 19).replace('T', ' ') : '';
@@ -182,7 +199,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // 右键菜单
     contentInput.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        window.electronAPI.showContextMenu();
+        // 获取当前光标位置或选中区域
+        const start = contentInput.selectionStart;
+        const end = contentInput.selectionEnd;
+        const selectedText = contentInput.value.substring(start, end);
+
+        // 判断是否选中了代码块（简易判断，可以更精确）
+        const isCodeBlockSelected = selectedText.includes('```'); 
+
+        window.electronAPI.showContextMenu(isCodeBlockSelected); // 传递是否选中代码块的状态
     });
 
     // 监听从主进程发来的代码片段插入事件
@@ -200,12 +225,128 @@ document.addEventListener('DOMContentLoaded', () => {
         contentInput.selectionStart = contentInput.selectionEnd = start + language.length + 4;
     });
 
+    // 监听从主进程发来的复制代码块请求
+    window.electronAPI.onCopyCodeBlock(() => {
+        const selection = contentInput.value.substring(contentInput.selectionStart, contentInput.selectionEnd);
+        if (selection) {
+            // 检查选中的文本是否包含代码块标记，或者尝试更智能地提取代码
+            const codeMatch = selection.match(/```(?:\w+)?\n([\s\S]*?)\n```/);
+            let codeToCopy = selection;
+            if (codeMatch && codeMatch[1]) {
+                codeToCopy = codeMatch[1]; // 提取代码块内部内容
+            }
+            
+            window.electronAPI.copyToClipboard(codeToCopy)
+                .then(result => {
+                    if (result.success) {
+                        updateStatus(result.message, 'success');
+                    } else {
+                        updateStatus(result.message, 'error');
+                    }
+                });
+        } else {
+            updateStatus('请选择要复制的代码块', 'info');
+        }
+    });
+
+    // 监听从主进程发来的图片链接插入事件
+    window.electronAPI.onInsertImageLink((imageLink) => {
+        const markdownImage = `![](${imageLink})`;
+        
+        // 在光标处插入图片链接
+        const start = contentInput.selectionStart;
+        const end = contentInput.selectionEnd;
+        const text = contentInput.value;
+        contentInput.value = text.substring(0, start) + markdownImage + text.substring(end);
+        
+        // 将光标移动到图片链接之后
+        contentInput.focus();
+        contentInput.selectionStart = contentInput.selectionEnd = start + markdownImage.length;
+    });
+
+    // 监听从主进程发来的状态更新事件
+    window.electronAPI.onShowStatus((message, type) => {
+        updateStatus(message, type);
+    });
+
+    // 监听从主进程发来的 URL 输入请求
+    window.electronAPI.onPromptForImageUrl(() => {
+        updateStatus('打开 URL 输入框...', 'info');
+        if (imageUrlModal) {
+            imageUrlModal.style.display = 'block';
+            imageUrlInput.focus();
+        } else {
+            updateStatus('UI Error: image-url-modal not found!', 'error');
+        }
+    });
+
+    // 关闭图片 URL 模态框
+    function closeImageUrlModal() {
+        imageUrlModal.style.display = 'none';
+        imageUrlInput.value = '';
+    }
+
+    // 提交图片 URL
+    submitImageUrlBtn.addEventListener('click', () => {
+        let url = imageUrlInput.value.trim();
+        if (url) {
+            // 检查 URL 是否是需要代理的图床地址
+            const proxyDomain = 'https://pic.lijirou12.dpdns.org/';
+            if (url.startsWith(proxyDomain)) {
+                // 替换为代理路径
+                url = url.replace(proxyDomain, '/proxy/');
+                updateStatus('图片已转换为代理路径', 'success');
+            }
+
+            const markdownImage = `![](${url})`;
+            // 在光标处插入图片链接
+            const start = contentInput.selectionStart;
+            const end = contentInput.selectionEnd;
+            const text = contentInput.value;
+            contentInput.value = text.substring(0, start) + markdownImage + text.substring(end);
+            
+            // 将光标移动到 alt 文本处
+            contentInput.focus();
+            contentInput.selectionStart = contentInput.selectionEnd = start + 2;
+            
+            closeImageUrlModal();
+        }
+    });
+
+    cancelImageUrlBtn.addEventListener('click', closeImageUrlModal);
+
     manageHomepageBtn.addEventListener('click', openHomepageModal);
     closeHomepageModalBtn.addEventListener('click', closeHomepageModal);
     addCategoryRowBtn.addEventListener('click', () => {
         categoryEditorContainer.appendChild(createCategoryRow());
     });
     saveHomepageBtn.addEventListener('click', saveHomepageConfig);
+
+    // 选择本地封面图片
+    selectCoverBtn.addEventListener('click', async () => {
+        const imageAbsolutePath = await window.electronAPI.selectImage();
+        if (imageAbsolutePath) {
+            const relativePath = await window.electronAPI.processLocalImage(imageAbsolutePath);
+            if (relativePath) {
+                coverInput.value = relativePath;
+            } else {
+                updateStatus('处理本地封面图片失败', 'error');
+            }
+        }
+    });
+
+    // 选择本地横幅图片
+    selectTopImgBtn.addEventListener('click', async () => {
+        const imageAbsolutePath = await window.electronAPI.selectImage();
+        if (imageAbsolutePath) {
+            const relativePath = await window.electronAPI.processLocalImage(imageAbsolutePath);
+            if (relativePath) {
+                topImgInput.value = relativePath;
+            } else {
+                updateStatus('处理本地横幅图片失败', 'error');
+            }
+        }
+    });
 
 
     // 点击“本地预览”
@@ -255,6 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
             content: contentInput.value,
             tags: tagsInput.value,
             cover: coverInput.value,
+            top_img: topImgInput.value, // 新增
             description: descriptionInput.value,
             sticky: stickyInput.value,
             date: dateInput.value,
