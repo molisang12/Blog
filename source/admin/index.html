@@ -1,40 +1,57 @@
 <!-- public/admin/index.html -->
-<body>
-  <!-- 引入 Decap CMS，确保在 body 内部 -->
-  <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
+<!-- **** 替换成这个新的诊断脚本 **** -->
+<script>
+  console.log('--- 诊断脚本 V2 已加载 ---');
+  alert('Decap CMS 诊断脚本正在运行。请点击“确定”继续。');
 
-  <!-- **** 在这里添加下面的新脚本 **** -->
-  <script>
-    // 监听 Decap CMS 的初始化事件
-    window.CMS.registerEventListener({
-      name: 'preinit',
-      handler: ({ getConfig, getActions }) => {
-        // 检查用户是否已经登录 (localStorage 中是否有 token)
-        const user = JSON.parse(localStorage.getItem('decap-cms-user'));
-        if (!user || !user.token) {
-          // 如果没有登录，弹出一个密码输入框
-          const password = prompt('请输入后台访问密码:');
-          if (password) {
-            // 使用 fetch API 发送密码到我们的认证函数
-            fetch('/api/auth', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ password: password }),
-            })
-            .then(response => {
-              if (!response.ok) throw new Error('密码错误或服务器异常');
-              return response.json();
-            })
-            .then(data => {
-              // 认证成功后，手动调用登录成功的回调
-              getActions().loginUser(data);
-            })
-            .catch(error => {
-              alert('登录失败: ' + error.message);
-            });
-          }
+  // 为确保万无一失，在脚本开始时强制清除一次旧凭证
+  localStorage.removeItem('decap-cms-user');
+  console.log('已强制清除 localStorage 中的 decap-cms-user。');
+
+  window.CMS.registerEventListener({
+    name: 'preinit',
+    handler: ({ getConfig, getActions }) => {
+      console.log('>>> Decap CMS 的 "preinit" 事件已成功触发！ <<<');
+      
+      const user = JSON.parse(localStorage.getItem('decap-cms-user'));
+      console.log('检查 localStorage 中的用户凭证，结果为:', user);
+
+      if (!user || !user.token) {
+        console.log('条件满足：未找到有效凭证。准备弹出密码框...');
+        
+        const password = prompt('请输入后台访问密码 (诊断版):');
+        
+        if (password) {
+          console.log('密码已输入。正在发送到 /api/auth...');
+          fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: password }),
+          })
+          .then(response => {
+            console.log('收到 /api/auth 的响应，状态码:', response.status);
+            if (!response.ok) {
+              throw new Error('密码错误或服务器异常 (状态码: ' + response.status + ')');
+            }
+            return response.json();
+          })
+          .then(data => {
+            console.log('认证成功！收到数据:', data);
+            console.log('正在调用 loginUser(data)...');
+            getActions().loginUser(data);
+          })
+          .catch(error => {
+            console.error('登录失败:', error);
+            alert('登录失败: ' + error.message);
+          });
+        } else {
+          console.log('密码框被取消或为空。');
+          alert('您没有输入密码，登录已取消。');
         }
-      },
-    });
-  </script>
-</body>
+      } else {
+        console.log('条件不满足：在 localStorage 中找到了有效凭证，跳过密码输入。');
+      }
+    },
+  });
+  console.log('--- 诊断脚本 V2 已完成事件监听器注册 ---');
+</script>
