@@ -1,19 +1,15 @@
-# source/admin/config.yml
+# source/admin/config.yml - 极简密码模式
 
 backend:
   name: proxy
-  # 【关键修复 #1】在路径末尾添加斜杠，确保路径匹配的唯一性
-  proxy_url: https://blog.lijirou12.dpdns.org/api/proxy/
-  auth_endpoint: /api/auth
-  auth_type: jwt
-  # 添加您的仓库分支，这是最佳实践
-  branch: main
+  proxy_url: https://blog.lijirou12.dpdns.org/api/proxy
+  # 【关键变更】认证入口指向我们新的登录函数
+  auth_endpoint: /api/login
 
-# 媒体文件（如图片）的配置
+# 媒体文件和内容集合的配置保持不变
 media_folder: "source/images/uploads"
 public_folder: "/images/uploads"
 
-# 内容集合的定义
 collections:
   - name: "post"
     label: "文章"
