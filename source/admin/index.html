@@ -1,57 +1,71 @@
-<!-- public/admin/index.html -->
-<!-- **** 替换成这个新的诊断脚本 **** -->
-<script>
-  console.log('--- 诊断脚本 V2 已加载 ---');
-  alert('Decap CMS 诊断脚本正在运行。请点击“确定”继续。');
-
-  // 为确保万无一失，在脚本开始时强制清除一次旧凭证
-  localStorage.removeItem('decap-cms-user');
-  console.log('已强制清除 localStorage 中的 decap-cms-user。');
-
-  window.CMS.registerEventListener({
-    name: 'preinit',
-    handler: ({ getConfig, getActions }) => {
-      console.log('>>> Decap CMS 的 "preinit" 事件已成功触发！ <<<');
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Content Manager</title>
+</head>
+<body>
+  <!-- 
+    核心：
+    1. 使用 defer 属性确保脚本按顺序执行。
+    2. 先加载 Decap CMS 核心库。
+    3. 再加载我们的自定义登录逻辑。
+  -->
+  <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js" defer></script>
+  
+  <!-- 我们的自定义登录脚本，也使用 defer -->
+  <script type="text/javascript" defer>
+    // 使用 DOMContentLoaded 事件确保所有脚本都已加载和解析
+    window.addEventListener('DOMContentLoaded', (event) => {
+      console.log('--- 登录脚本 V3 已加载 ---');
       
-      const user = JSON.parse(localStorage.getItem('decap-cms-user'));
-      console.log('检查 localStorage 中的用户凭证，结果为:', user);
-
-      if (!user || !user.token) {
-        console.log('条件满足：未找到有效凭证。准备弹出密码框...');
-        
-        const password = prompt('请输入后台访问密码 (诊断版):');
-        
-        if (password) {
-          console.log('密码已输入。正在发送到 /api/auth...');
-          fetch('/api/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: password }),
-          })
-          .then(response => {
-            console.log('收到 /api/auth 的响应，状态码:', response.status);
-            if (!response.ok) {
-              throw new Error('密码错误或服务器异常 (状态码: ' + response.status + ')');
-            }
-            return response.json();
-          })
-          .then(data => {
-            console.log('认证成功！收到数据:', data);
-            console.log('正在调用 loginUser(data)...');
-            getActions().loginUser(data);
-          })
-          .catch(error => {
-            console.error('登录失败:', error);
-            alert('登录失败: ' + error.message);
-          });
-        } else {
-          console.log('密码框被取消或为空。');
-          alert('您没有输入密码，登录已取消。');
-        }
-      } else {
-        console.log('条件不满足：在 localStorage 中找到了有效凭证，跳过密码输入。');
+      // 检查 CMS 对象是否存在
+      if (!window.CMS) {
+        alert('严重错误：Decap CMS 核心未能加载！请检查网络连接和控制台错误。');
+        return;
       }
-    },
-  });
-  console.log('--- 诊断脚本 V2 已完成事件监听器注册 ---');
-</script>
+      console.log('Decap CMS 核心 (window.CMS) 已确认存在。');
+
+      window.CMS.registerEventListener({
+        name: 'preinit',
+        handler: ({ getConfig, getActions }) => {
+          console.log('>>> "preinit" 事件已触发！ <<<');
+          
+          // 再次清除，确保干净状态
+          localStorage.removeItem('decap-cms-user');
+          
+          const password = prompt('请输入后台访问密码:');
+          
+          if (password) {
+            console.log('密码已输入，正在发送到 /api/auth...');
+            fetch('/api/auth', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: password }),
+            })
+            .then(response => {
+              if (!response.ok) {
+                return response.text().then(text => { throw new Error(`认证失败 (状态码 ${response.status}): ${text}`) });
+              }
+              return response.json();
+            })
+            .then(data => {
+              console.log('认证成功！正在调用 loginUser...');
+              getActions().loginUser(data);
+            })
+            .catch(error => {
+              console.error('登录流程失败:', error);
+              alert('登录失败: ' + error.message);
+            });
+          } else {
+            console.log('密码框被取消或为空。');
+            alert('您没有输入密码，登录已取消。');
+          }
+        },
+      });
+      console.log('--- 已成功注册 "preinit" 事件监听器 ---');
+    });
+  </script>
+</body>
+</html>
