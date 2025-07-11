@@ -6,12 +6,6 @@
   <title>Content Manager</title>
 </head>
 <body>
-  <!--
-    最终修复方案：
-    我们将回归最传统、最可靠的脚本加载方式。
-    将脚本放在 <body> 的最末尾，可以 100% 保证在脚本执行时，
-    document.body 已经存在，从而彻底解决 'appendChild' of null 的问题。
-  -->
-  <script src="https://cdn.jsdelivr.net/npm/decap-cms@^3.0.0/dist/decap-cms.js"></script>
+  <script src="/admin/decap-cms.js"></script>
 </body>
 </html>
