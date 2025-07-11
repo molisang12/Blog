@@ -290,25 +290,24 @@ document.addEventListener('DOMContentLoaded', () => {
     submitImageUrlBtn.addEventListener('click', () => {
         let url = imageUrlInput.value.trim();
         if (url) {
-            // 检查 URL 是否是需要代理的图床地址
             const proxyDomain = 'https://pic.lijirou12.dpdns.org/';
             if (url.startsWith(proxyDomain)) {
-                // 替换为代理路径
                 url = url.replace(proxyDomain, '/proxy/');
-                updateStatus('图片已转换为代理路径', 'success');
             }
 
-            const markdownImage = `![](${url})`;
-            // 在光标处插入图片链接
+            // 直接生成带有 nolazyload 类的 HTML img 标签
+            const imageHtml = `<img src="${url}" class="nolazyload">`;
+            
+            // 在光标处插入 HTML
             const start = contentInput.selectionStart;
             const end = contentInput.selectionEnd;
             const text = contentInput.value;
-            contentInput.value = text.substring(0, start) + markdownImage + text.substring(end);
+            contentInput.value = text.substring(0, start) + imageHtml + text.substring(end);
             
-            // 将光标移动到 alt 文本处
             contentInput.focus();
-            contentInput.selectionStart = contentInput.selectionEnd = start + 2;
+            contentInput.selectionStart = contentInput.selectionEnd = start + imageHtml.length;
             
+            updateStatus('图片已作为免懒加载元素插入！', 'success');
             closeImageUrlModal();
         }
     });
