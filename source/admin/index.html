@@ -7,15 +7,7 @@
   <link href="/admin/config.yml" type="text/yaml" rel="cms-config-url">
 </head>
 <body>
-  <!-- 【关键修复 #3】强制清除旧的登录凭证，防止缓存问题 -->
-  <script>
-    localStorage.removeItem('decap-cms-user');
-  </script>
-  
-  <!-- 使用官方 CDN，进行故障排查 -->
-  <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
-  
-  <!-- 自托管的脚本（暂时禁用） -->
-  <!-- <script src="/admin/decap-cms.js"></script> -->
+  <!-- 恢复使用自托管的脚本 -->
+  <script src="/admin/decap-cms.js"></script>
 </body>
 </html>
