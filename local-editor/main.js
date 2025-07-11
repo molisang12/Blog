@@ -144,6 +144,10 @@ ipcMain.handle('delete-post-local', async (event, fileName) => {
 // 发布所有本地更改
 ipcMain.handle('publish-changes', async () => {
     try {
+        // 在提交前确保 Git 用户信息已配置
+        await runCommand('git config --global user.name "Local Editor"', blogPath);
+        await runCommand('git config --global user.email "editor@localhost"', blogPath);
+
         await runCommand('git add .', blogPath);
         // 使用一个通用的提交信息
         const commitMessage = `Content update on ${new Date().toLocaleString()}`;
