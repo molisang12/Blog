@@ -1,26 +1,27 @@
-# public/admin/config.yml
+# source/admin/config.yml
 
-# 后端配置
 backend:
   name: proxy
+  # 您的后端代理函数的完整 URL
   proxy_url: https://blog.lijirou12.dpdns.org/api/proxy
+  # 您的认证端点
   auth_endpoint: /api/auth
-  branch: main
+  # 认证类型
+  auth_type: jwt
 
-# 媒体文件（图片等）的存放位置
-media_folder: "source/images/uploads"
-public_folder: "/images/uploads"
+# 媒体文件（如图片）的配置
+media_folder: "source/images/uploads" # 新上传的图片将保存在这里
+public_folder: "/images/uploads"     # 网站上访问这些图片的路径
 
-# 定义内容集合
+# 内容集合的定义
 collections:
-  - name: "post"
-    label: "文章"
-    folder: "source/_posts"
-    create: true
-    slug: "{{year}}-{{month}}-{{day}}-{{slug}}"
-    fields:
+  - name: "post" # 集合的内部名称
+    label: "文章" # 在后台界面上显示的名称
+    folder: "source/_posts" # Hexo 存放文章的目录
+    create: true # 允许在后台创建新文章
+    slug: "{{year}}-{{month}}-{{day}}-{{slug}}" # 新文章的文件名格式
+    fields: # 定义文章的字段
       - { label: "标题", name: "title", widget: "string" }
       - { label: "发布日期", name: "date", widget: "datetime" }
-      - { label: "标签", name: "tags", widget: "list", required: false }
-      - { label: "分类", name: "categories", widget: "list", required: false }
+      - { label: "标签", name: "tags", widget: "list", optional: true }
       - { label: "正文", name: "body", widget: "markdown" }
