@@ -1,8 +1,8 @@
 # 后端配置，连接到你的 GitHub 仓库
 backend:
   name: github
-  repo: molisang12/Blog # !!! 重要：替换成你自己的 "用户名/仓库名"
-  branch: main # 或者 master，你的主分支名
+  repo: molisang12/Blog # 你的 "用户名/仓库名"
+  branch: main # 你的主分支名
 
 # 媒体文件（图片等）的存放位置
 media_folder: "source/images/uploads" # 图片上传后保存的路径
