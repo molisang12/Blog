@@ -67,7 +67,10 @@ ipcMain.handle('save-post-local', async (event, post) => {
     };
     
     // 添加可选字段
-    if (cover) frontMatter.cover = cover;
+    if (cover) {
+        frontMatter.cover = cover;
+        frontMatter.top_img = cover;
+    }
     if (description) frontMatter.description = description;
     if (sticky && !isNaN(parseInt(sticky, 10))) frontMatter.sticky = parseInt(sticky, 10);
     if (location) frontMatter.location = location;
