@@ -1,12 +1,11 @@
-# source/admin/config.yml - 极简密码模式
+# source/admin/config.yml - 最终的、已修正的正确版本
 
 backend:
   name: proxy
-  proxy_url: https://blog.lijirou12.dpdns.org/api/proxy
-  # 【关键变更】认证入口指向我们新的登录函数
+  # 【最终修复】在URL末尾加上了至关重要的斜杠
+  proxy_url: https://blog.lijirou12.dpdns.org/api/proxy/
   auth_endpoint: /api/login
 
-# 媒体文件和内容集合的配置保持不变
 media_folder: "source/images/uploads"
 public_folder: "/images/uploads"
 
