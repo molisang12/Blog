@@ -3,9 +3,7 @@
 backend:
   name: proxy
   proxy_url: https://blog.lijirou12.dpdns.org/api/proxy/
-  auth_endpoint: /api/login
-  # 【最终修复】明确告诉前端，认证类型是 JWT
-  auth_type: jwt
+  auth_endpoint: /admin/login.html
 
 media_folder: "source/images/uploads"
 public_folder: "/images/uploads"
