@@ -54,9 +54,11 @@ export const onRequest = async ({ request, env }) => {
   }
 
   // 3. GitHub 代理路由
-  if (url.pathname.startsWith('/api/proxy')) {
-    return handleProxy(request, env);
-  }
+// 【关键修复 #2】同样检查以斜杠结尾的路径，与 config.yml 保持一致
+if (url.pathname.startsWith('/api/proxy/')) {
+  return handleProxy(request, env);
+}
+
 
   // 4. 如果都未匹配，返回 404
   return new Response('Not Found', { status: 404 });

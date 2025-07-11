@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Content Manager</title>
-  
-  <!-- 
-    最终的链接！
-    这行代码告诉 Decap CMS 去哪里加载它的配置文件。
-  -->
   <link href="/admin/config.yml" type="text/yaml" rel="cms-config-url">
 </head>
 <body>
-  <!-- 自托管的脚本保持不变 -->
+  <!-- 【关键修复 #3】强制清除旧的登录凭证，防止缓存问题 -->
+  <script>
+    localStorage.removeItem('decap-cms-user');
+  </script>
+  
+  <!-- 自托管的脚本 -->
   <script src="/admin/decap-cms.js"></script>
 </body>
 </html>
