@@ -7,64 +7,58 @@
 </head>
 <body>
   <!-- 
-    核心：
-    1. 使用 defer 属性确保脚本按顺序执行。
-    2. 先加载 Decap CMS 核心库。
-    3. 再加载我们的自定义登录逻辑。
+    核心修复：
+    将不稳定的 unpkg.com 更换为在中国大陆访问更可靠的 jsdelivr.net
   -->
-  <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/decap-cms@^3.0.0/dist/decap-cms.js" defer></script>
   
-  <!-- 我们的自定义登录脚本，也使用 defer -->
+  <!-- 我们的自定义登录脚本，保持不变 -->
   <script type="text/javascript" defer>
-    // 使用 DOMContentLoaded 事件确保所有脚本都已加载和解析
     window.addEventListener('DOMContentLoaded', (event) => {
-      console.log('--- 登录脚本 V3 已加载 ---');
+      console.log('--- 登录脚本 V4 (使用 jsDelivr) 已加载 ---');
       
-      // 检查 CMS 对象是否存在
-      if (!window.CMS) {
-        alert('严重错误：Decap CMS 核心未能加载！请检查网络连接和控制台错误。');
-        return;
-      }
-      console.log('Decap CMS 核心 (window.CMS) 已确认存在。');
+      // 添加一个短暂的延迟，以确保万无一失
+      setTimeout(() => {
+        if (!window.CMS) {
+          alert('严重错误：Decap CMS 核心未能加载！请检查网络连接和控制台错误。很可能是 CDN 访问问题。');
+          return;
+        }
+        console.log('Decap CMS 核心 (window.CMS) 已确认存在。');
 
-      window.CMS.registerEventListener({
-        name: 'preinit',
-        handler: ({ getConfig, getActions }) => {
-          console.log('>>> "preinit" 事件已触发！ <<<');
-          
-          // 再次清除，确保干净状态
-          localStorage.removeItem('decap-cms-user');
-          
-          const password = prompt('请输入后台访问密码:');
-          
-          if (password) {
-            console.log('密码已输入，正在发送到 /api/auth...');
-            fetch('/api/auth', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ password: password }),
-            })
-            .then(response => {
-              if (!response.ok) {
-                return response.text().then(text => { throw new Error(`认证失败 (状态码 ${response.status}): ${text}`) });
-              }
-              return response.json();
-            })
-            .then(data => {
-              console.log('认证成功！正在调用 loginUser...');
-              getActions().loginUser(data);
-            })
-            .catch(error => {
-              console.error('登录流程失败:', error);
-              alert('登录失败: ' + error.message);
-            });
-          } else {
-            console.log('密码框被取消或为空。');
-            alert('您没有输入密码，登录已取消。');
-          }
-        },
-      });
-      console.log('--- 已成功注册 "preinit" 事件监听器 ---');
+        window.CMS.registerEventListener({
+          name: 'preinit',
+          handler: ({ getConfig, getActions }) => {
+            console.log('>>> "preinit" 事件已触发！ <<<');
+            
+            localStorage.removeItem('decap-cms-user');
+            
+            const password = prompt('请输入后台访问密码:');
+            
+            if (password) {
+              fetch('/api/auth', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: password }),
+              })
+              .then(response => {
+                if (!response.ok) {
+                  return response.text().then(text => { throw new Error(`认证失败 (状态码 ${response.status}): ${text}`) });
+                }
+                return response.json();
+              })
+              .then(data => {
+                getActions().loginUser(data);
+              })
+              .catch(error => {
+                alert('登录失败: ' + error.message);
+              });
+            } else {
+              alert('您没有输入密码，登录已取消。');
+            }
+          },
+        });
+        console.log('--- 已成功注册 "preinit" 事件监听器 ---');
+      }, 500); // 延迟500毫秒执行，给核心脚本更多加载时间
     });
   </script>
 </body>
