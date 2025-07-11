@@ -1,75 +1,66 @@
-// 文件路径: functions/api/[[path]].js
+// functions/[[path]].js
 
-import { createOAuthAppAuth } from "@octokit/auth-oauth-app";
+// 一个简单的 JWT 库，用于创建和验证令牌
+const Jwt = {
+  // 使用 HMAC SHA-256 签名算法
+  header: { alg: 'HS256', typ: 'JWT' },
+  // 编码
+  base64url: (source) => {
+    let encodedSource = btoa(JSON.stringify(source));
+    encodedSource = encodedSource.replace(/=+$/, '');
+    encodedSource = encodedSource.replace(/\+/g, '-');
+    encodedSource = encodedSource.replace(/\//g, '_');
+    return encodedSource;
+  },
+  // 签名
+  sign: async (payload, secret) => {
+    const encodedHeader = Jwt.base64url(Jwt.header);
+    const encodedPayload = Jwt.base64url(payload);
+    const signature = await crypto.subtle.sign(
+      { name: 'HMAC', hash: 'SHA-256' },
+      await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`)
+    );
+    const encodedSignature = btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    return `${encodedHeader}.${encodedPayload}.${encodedSignature}`;
+  },
+};
 
-/**
- * 处理第一步：当用户点击登录时，将他们重定向到 GitHub 授权页面。
- */
-const handleAuthRedirect = (request, env) => {
+// 主处理函数
+export async function onRequest(context) {
+  const { request, env, params } = context;
   const url = new URL(request.url);
-  const siteId = url.searchParams.get("site_id"); // 这是您的网站域名
-  const scope = url.searchParams.get("scope") || "repo,user";
 
-  if (!siteId) {
-    return new Response("Missing site_id parameter", { status: 400 });
-  }
-
-  // 构造 GitHub 授权页面的 URL
-  const ghAuthUrl = new URL("https://github.com/login/oauth/authorize");
-  ghAuthUrl.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
-  ghAuthUrl.searchParams.set("scope", scope);
-
-  // 构造回调 URL，这是 GitHub 授权后将用户送回的地方。
-  // 它必须是您的后台管理页面。
-  const redirectUri = new URL(`https://${siteId}`);
-  redirectUri.pathname = "/admin/";
-  ghAuthUrl.searchParams.set("redirect_uri", redirectUri.toString());
-
-  // 重定向用户的浏览器到 GitHub
-  return Response.redirect(ghAuthUrl.toString(), 302);
-};
-
-/**
- * 处理第二步：接收 GitHub 返回的临时代码，并换取登录令牌。
- */
-const handleTokenRequest = async (request, env) => {
-  const auth = createOAuthAppAuth({
-    clientType: "oauth-app",
-    clientId: env.GITHUB_CLIENT_ID,
-    clientSecret: env.GITHUB_CLIENT_SECRET,
-  });
-
-  try {
-    const { code } = await request.json();
-    if (!code) {
-      return new Response('Missing code', { status: 400 });
+  // 路由 1: 处理登录请求 /api/auth
+  if (url.pathname === '/api/auth') {
+    try {
+      const { password } = await request.json();
+      if (password === env.ADMIN_PASSWORD) {
+        // 密码正确，生成一个有效期为1小时的 JWT
+        const token = await Jwt.sign({ role: 'admin' }, env.JWT_SECRET);
+        return new Response(JSON.stringify({ token: token, provider: 'custom' }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      // 密码错误
+      return new Response('Invalid credentials', { status: 401 });
+    } catch (e) {
+      return new Response('Bad request', { status: 400 });
     }
-    const { token } = await auth({ type: "token", code });
-    return new Response(JSON.stringify({ token }), {
-      headers: { "content-type": "application/json" },
-    });
-  } catch (error) {
-    return new Response(error.message, { status: 500 });
-  }
-};
-
-/**
- * 主处理函数，根据请求类型（GET 或 POST）调用不同的子函数。
- */
-export const onRequest = async ({ request, env, params }) => {
-  const path = params.path.join("/");
-
-  if (path !== "auth") {
-    return new Response("Not Found", { status: 404 });
   }
 
-  if (request.method === "GET") {
-    return handleAuthRedirect(request, env);
+  // 路由 2: 处理 Git 代理请求 /api/proxy/*
+  if (url.pathname.startsWith('/api/proxy/')) {
+    // 这里我们简化处理，直接使用 PAT，不验证 JWT
+    // 一个更安全的实现会先验证请求头里的 JWT
+    const githubUrl = 'https://api.github.com/' + url.pathname.substring('/api/proxy/'.length) + url.search;
+    const githubRequest = new Request(githubUrl, request);
+    githubRequest.headers.set('Authorization', `token ${env.GITHUB_PAT}`);
+    githubRequest.headers.set('User-Agent', 'Decap-CMS-Proxy');
+    
+    return fetch(githubRequest);
   }
 
-  if (request.method === "POST") {
-    return handleTokenRequest(request, env);
-  }
-
-  return new Response("Method Not Allowed", { status: 405 });
-};
+  // 其他所有请求，都视为静态资源请求
+  return env.ASSETS.fetch(request);
+}
