@@ -288,26 +288,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 提交图片 URL
     submitImageUrlBtn.addEventListener('click', () => {
-        let url = imageUrlInput.value.trim();
+        const url = imageUrlInput.value.trim();
         if (url) {
-            const proxyDomain = 'https://pic.lijirou12.dpdns.org/';
-            if (url.startsWith(proxyDomain)) {
-                url = url.replace(proxyDomain, '/proxy/');
-            }
-
-            // 直接生成带有 nolazyload 类的 HTML img 标签
-            const imageHtml = `<img src="${url}" class="nolazyload">`;
+            // 使用新的 proxy_img 助手标签
+            const imageTag = `{% proxy_img ${url} %}`;
             
-            // 在光标处插入 HTML
+            // 在光标处插入标签
             const start = contentInput.selectionStart;
             const end = contentInput.selectionEnd;
             const text = contentInput.value;
-            contentInput.value = text.substring(0, start) + imageHtml + text.substring(end);
+            contentInput.value = text.substring(0, start) + imageTag + text.substring(end);
             
             contentInput.focus();
-            contentInput.selectionStart = contentInput.selectionEnd = start + imageHtml.length;
+            contentInput.selectionStart = contentInput.selectionEnd = start + imageTag.length;
             
-            updateStatus('图片已作为免懒加载元素插入！', 'success');
+            updateStatus('图片标签已插入！', 'success');
             closeImageUrlModal();
         }
     });
