@@ -1,12 +1,40 @@
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Content Manager</title>
-</head>
+<!-- public/admin/index.html -->
 <body>
   <!-- 引入 Decap CMS，确保在 body 内部 -->
   <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
+
+  <!-- **** 在这里添加下面的新脚本 **** -->
+  <script>
+    // 监听 Decap CMS 的初始化事件
+    window.CMS.registerEventListener({
+      name: 'preinit',
+      handler: ({ getConfig, getActions }) => {
+        // 检查用户是否已经登录 (localStorage 中是否有 token)
+        const user = JSON.parse(localStorage.getItem('decap-cms-user'));
+        if (!user || !user.token) {
+          // 如果没有登录，弹出一个密码输入框
+          const password = prompt('请输入后台访问密码:');
+          if (password) {
+            // 使用 fetch API 发送密码到我们的认证函数
+            fetch('/api/auth', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: password }),
+            })
+            .then(response => {
+              if (!response.ok) throw new Error('密码错误或服务器异常');
+              return response.json();
+            })
+            .then(data => {
+              // 认证成功后，手动调用登录成功的回调
+              getActions().loginUser(data);
+            })
+            .catch(error => {
+              alert('登录失败: ' + error.message);
+            });
+          }
+        }
+      },
+    });
+  </script>
 </body>
-</html>
