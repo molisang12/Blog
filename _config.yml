@@ -3,17 +3,17 @@
 ## Source: https://github.com/hexojs/hexo/
 
 # Site
-title: Hexo
+title: Lijirou's Blog # 修改为您的博客标题
 subtitle: ''
 description: ''
 keywords:
-author: John Doe
-language: en
-timezone: ''
+author: lijirou12 # 修改为您的名字
+language: zh-CN # 已将语言修改为中文
+timezone: 'Asia/Shanghai' # 建议设置时区，确保文章时间正确
 
 # URL
 ## Set your site url here. For example, if you use GitHub Page, set url as 'https://username.github.io/project'
-url: http://example.com
+url: https://blog.lijirou12.dpdns.org # 已更新为您正确的网站地址
 permalink: :year/:month/:day/:title/
 permalink_defaults:
 pretty_urls:
@@ -29,6 +29,7 @@ category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
 skip_render:
+  - "admin/**"  # 【关键修复】添加此行，确保 admin 目录被直接复制，而不是被 Hexo 渲染
 
 # Writing
 new_post_name: :title.md # File name of new posts
