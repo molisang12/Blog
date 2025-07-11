@@ -28,8 +28,9 @@ archive_dir: archives
 category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
+# 【关键修复】将所有需要跳过渲染的路径合并到这里
 skip_render:
-  - "admin/**"  # 【关键修复】添加此行，确保 admin 目录被直接复制，而不是被 Hexo 渲染
+  - "admin/**"
 
 # Writing
 new_post_name: :title.md # File name of new posts
@@ -104,4 +105,3 @@ theme: anzhiyu
 deploy:
   type: ''
 
-skip_render: admin/**
