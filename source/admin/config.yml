@@ -1,10 +1,11 @@
-# source/admin/config.yml - 最终的、已修正的正确版本
+# source/admin/config.yml - 最终的、包含了“钥匙使用说明”的正确版本
 
 backend:
   name: proxy
-  # 【最终修复】在URL末尾加上了至关重要的斜杠
   proxy_url: https://blog.lijirou12.dpdns.org/api/proxy/
   auth_endpoint: /api/login
+  # 【最终修复】明确告诉前端，认证类型是 JWT
+  auth_type: jwt
 
 media_folder: "source/images/uploads"
 public_folder: "/images/uploads"
