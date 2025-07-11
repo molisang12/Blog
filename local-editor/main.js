@@ -4,6 +4,7 @@ const fs = require('fs');
 const { exec, spawn } = require('child_process');
 const matter = require('gray-matter');
 const yaml = require('js-yaml');
+const portfinder = require('portfinder');
 
 const blogPath = path.resolve(__dirname, '..');
 let previewProcess = null;
@@ -130,9 +131,8 @@ ipcMain.handle('start-preview', async () => {
     if (previewProcess) {
         return { success: false, message: '预览服务器已在运行中' };
     }
-    
+
     try {
-        // 关键修复：在启动服务器前，先清理并重新生成静态文件
         await runCommand('npx hexo clean', blogPath);
         await runCommand('npx hexo generate', blogPath);
     } catch (e) {
@@ -140,22 +140,24 @@ ipcMain.handle('start-preview', async () => {
         return { success: false, message: `生成预览文件失败: ${e.stderr || e.error || e.message}` };
     }
 
-    return new Promise((resolve) => {
+    return new Promise(async (resolve) => {
         try {
-            // 使用 spawn 以便我们可以控制子进程
-            previewProcess = spawn('npx', ['hexo', 'server'], { cwd: blogPath, shell: true });
+            const port = await portfinder.getPortPromise();
+            previewProcess = spawn('npx', ['hexo', 'server', '-p', port], { cwd: blogPath, shell: true });
 
             previewProcess.stdout.on('data', (data) => {
                 console.log(`stdout: ${data}`);
-                // 当 Hexo 服务器准备就绪时，它会输出 "Hexo is running at..."
                 if (data.toString().includes('Hexo is running at')) {
-                    shell.openExternal('http://localhost:4000');
-                    resolve({ success: true, message: '预览服务器已启动' });
+                    const url = `http://localhost:${port}/`;
+                    shell.openExternal(url);
+                    resolve({ success: true, message: `预览服务器已在端口 ${port} 启动` });
                 }
             });
 
             previewProcess.stderr.on('data', (data) => {
                 console.error(`stderr: ${data}`);
+                // 如果启动时就出错，也应该 reject Promise
+                // resolve({ success: false, message: `服务器启动失败: ${data}` });
             });
 
             previewProcess.on('close', (code) => {

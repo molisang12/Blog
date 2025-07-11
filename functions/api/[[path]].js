@@ -18,9 +18,6 @@ export const onRequest = async ({ request, env }) => {
   if (url.pathname.startsWith('/api/proxy/')) {
     return handleProxy(request, env);
   }
-  if (url.pathname === '/api/image-proxy') {
-    return handleImageProxy(request);
-  }
 
   return new Response('Not Found', { status: 404 });
 };
@@ -131,37 +128,4 @@ function handleOptions(request) {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },
   });
-}
-
-/**
- * 图片代理处理器
- * 获取外部图片，移除 Content-Disposition 头，然后返回给客户端。
- */
-async function handleImageProxy(request) {
-  const url = new URL(request.url);
-  const imageUrl = url.searchParams.get('url');
-
-  if (!imageUrl) {
-    return new Response('Missing image URL', { status: 400 });
-  }
-
-  try {
-    const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) {
-      return new Response('Failed to fetch image', { status: imageResponse.status });
-    }
-
-    const headers = new Headers(imageResponse.headers);
-    // 关键：移除强制下载的指令
-    headers.delete('Content-Disposition');
-    // 允许跨域访问
-    headers.set('Access-Control-Allow-Origin', '*');
-
-    return new Response(imageResponse.body, {
-      status: imageResponse.status,
-      headers: headers,
-    });
-  } catch (error) {
-    return new Response('Error fetching image', { status: 500 });
-  }
 }
