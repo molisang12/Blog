@@ -1,0 +1,23 @@
+# 后端配置，连接到你的 GitHub 仓库
+backend:
+  name: github
+  repo: molisang12/Blog # !!! 重要：替换成你自己的 "用户名/仓库名"
+  branch: main # 或者 master，你的主分支名
+
+# 媒体文件（图片等）的存放位置
+media_folder: "source/images/uploads" # 图片上传后保存的路径
+public_folder: "/images/uploads" # 在文章中引用图片的路径
+
+# 定义内容集合，这里我们只定义“文章”
+collections:
+  - name: "post" # 集合的唯一标识
+    label: "文章" # 在 CMS 界面上显示的名称
+    folder: "source/_posts" # 文章 .md 文件存放的文件夹
+    create: true # 允许创建新文章
+    slug: "{{year}}-{{month}}-{{day}}-{{slug}}" # 文件名格式
+    fields: # 定义文章中的字段
+      - { label: "标题", name: "title", widget: "string" }
+      - { label: "发布日期", name: "date", widget: "datetime" }
+      - { label: "标签", name: "tags", widget: "list", required: false }
+      - { label: "分类", name: "categories", widget: "list", required: false }
+      - { label: "正文", name: "body", widget: "markdown" }
