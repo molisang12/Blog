@@ -159,7 +159,8 @@ ipcMain.handle('publish-changes', async () => {
     } catch (e) {
         console.error(e);
         // 如果 git commit 因为没有更改而失败，这不是一个真正的错误
-        if (e.stderr && e.stderr.includes('nothing to commit')) {
+        const noChangesMessage = 'nothing to commit';
+        if ((e.stderr && e.stderr.includes(noChangesMessage)) || (e.stdout && e.stdout.includes(noChangesMessage))) {
             return { success: true, message: '没有需要发布的更改。' };
         }
         // 构造更详细的错误信息以进行调试
