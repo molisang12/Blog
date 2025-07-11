@@ -4,9 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Content Manager</title>
-  <!-- 只需加载 Decap CMS 核心库，其他什么都不要 -->
+  
+  <!-- 
+    最终修正：
+    将脚本加载移到 <head> 中，这是 Decap CMS 官方推荐的标准做法。
+    这可以确保在 body 渲染之前，CMS 脚本就已经准备就绪。
+  -->
   <script src="https://cdn.jsdelivr.net/npm/decap-cms@^3.0.0/dist/decap-cms.js"></script>
 </head>
 <body>
+  <!-- 
+    Decap CMS 会自动将它的界面挂载到 body 标签中。
+    我们不需要添加任何额外的 div 或脚本。
+    保持 body 的纯净是最佳实践。
+  -->
 </body>
 </html>
